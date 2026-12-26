@@ -1,0 +1,1196 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D Vice Taxi & Garage Twist</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0c1021;
+      font-family: 'Inter', Arial, sans-serif;
+      color: #fff;
+      touch-action: none;
+    }
+
+    canvas#sceneCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    #topBar {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    .pill {
+      background: rgba(12, 16, 33, 0.85);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 110, 199, 0.5);
+      border-radius: 12px;
+      padding: 7px 12px;
+      font-size: 12px;
+      pointer-events: auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    button {
+      background: linear-gradient(180deg, #273361 0%, #171e3b 100%);
+      color: #fff;
+      border: 1px solid #ff6ec7;
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    }
+
+    button:hover:not(:disabled) {
+      filter: brightness(1.15);
+      box-shadow: 0 0 14px rgba(255, 110, 199, 0.45);
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.95);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    button.gas {
+      background: linear-gradient(180deg, #2e7d32 0%, #144318 100%);
+      border-color: #69f0ae;
+      height: 68px;
+      width: 104px;
+      font-size: 15px;
+      letter-spacing: 0.06em;
+      box-shadow: 0 6px 20px rgba(105, 240, 174, 0.22);
+    }
+
+    button.brk {
+      background: linear-gradient(180deg, #991b1b 0%, #581111 100%);
+      border-color: #ff8a80;
+      height: 52px;
+      width: 104px;
+      font-size: 13px;
+      letter-spacing: 0.05em;
+    }
+
+    #phoneCard {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      background: rgba(16, 22, 48, 0.96);
+      backdrop-filter: blur(12px);
+      border: 2px solid #00e5ff;
+      border-radius: 16px;
+      padding: 12px 16px;
+      width: min(92vw, 410px);
+      font-size: 13px;
+      display: none;
+      box-shadow: 0 12px 32px rgba(0, 229, 255, 0.25);
+      animation: popIn 0.2s ease-out;
+    }
+
+    @keyframes popIn {
+      from { transform: translateX(-50%) translateY(-8px) scale(0.97); opacity: 0; }
+      to { transform: translateX(-50%) translateY(0) scale(1); opacity: 1; }
+    }
+
+    #toastBanner {
+      position: fixed;
+      bottom: 164px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      background: rgba(12, 16, 33, 0.92);
+      border: 1px solid #ffeb3b;
+      color: #fff59d;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      white-space: nowrap;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    }
+
+    #toastBanner.show {
+      opacity: 1;
+    }
+
+    #minimap {
+      position: fixed;
+      top: 66px;
+      right: 12px;
+      width: 144px;
+      height: 144px;
+      z-index: 20;
+      border-radius: 14px;
+      border: 2px solid rgba(0, 229, 255, 0.7);
+      background: rgba(8, 12, 24, 0.9);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    #steerBox {
+      position: fixed;
+      left: 18px;
+      bottom: 18px;
+      width: 136px;
+      height: 136px;
+      z-index: 20;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, rgba(0, 229, 255, 0.16), rgba(255, 255, 255, 0.06));
+      border: 2px solid rgba(0, 229, 255, 0.55);
+      box-shadow: inset 0 0 18px rgba(0, 229, 255, 0.15);
+    }
+
+    #steerKnob {
+      position: absolute;
+      left: 45px;
+      top: 45px;
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #ff9ce0, #ff2e93);
+      border: 2px solid #fff;
+      box-shadow: 0 4px 12px rgba(255, 46, 147, 0.55);
+    }
+
+    #pedals {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: flex-end;
+    }
+
+    #garageModal {
+      position: fixed;
+      inset: 10% 5%;
+      z-index: 40;
+      display: none;
+      overflow: auto;
+      background: rgba(10, 14, 28, 0.97);
+      backdrop-filter: blur(14px);
+      border: 2px solid #ff6ec7;
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.75);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .card {
+      background: linear-gradient(180deg, #1d264a 0%, #131932 100%);
+      border: 1px solid #3c4f8a;
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .swatch {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    @media (max-width: 640px) {
+      #minimap {
+        width: 118px;
+        height: 118px;
+        top: 96px;
+      }
+      #phoneCard {
+        top: 96px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="topBar">
+    <div class="pill" id="hud">Coins: $150 | Speed Lv.1 | Vehicle: Sport Bike | Mission: Idle</div>
+    <div class="pill">
+      <button id="callBtn" title="Shortcut: C">New Call</button>
+      <button id="garageBtn" title="Shortcut: G">Garage</button>
+      <button id="upgBtn">Upgrade (+$100)</button>
+      <button id="muteBtn" title="Toggle Web Audio">SFX: ON</button>
+    </div>
+  </div>
+
+  <div id="phoneCard">
+    <div style="font-weight:800;color:#00e5ff;margin-bottom:4px;letter-spacing:0.04em;">INCOMING RIDE REQUEST</div>
+    <div id="callText"></div>
+    <div style="margin-top:10px;display:flex;gap:8px;">
+      <button id="acceptBtn" style="background:linear-gradient(180deg,#2e7d32,#1b5e20);border-color:#a5d6a7;">Accept &amp; Share Map</button>
+      <button id="declineBtn">Decline</button>
+    </div>
+  </div>
+
+  <canvas id="minimap" width="144" height="144"></canvas>
+
+  <div id="toastBanner"></div>
+
+  <div id="steerBox" aria-label="Steering Knob">
+    <div id="steerKnob"></div>
+  </div>
+  <div id="pedals">
+    <button class="gas" id="gasBtn">GAS</button>
+    <button class="brk" id="brkBtn">BRAKE</button>
+  </div>
+
+  <div id="garageModal" role="dialog" aria-modal="true" aria-label="Garage">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+      <div>
+        <b style="font-size:16px;color:#ff6ec7;">Garage (Bikes &amp; Cars)</b>
+        <span id="garageCoins" style="margin-left:10px;font-size:12px;color:#ffeb3b;"></span>
+      </div>
+      <button id="closeGarage">Close (G)</button>
+    </div>
+    <div class="grid" id="vehicleList"></div>
+  </div>
+
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script>
+    // =========================================================================
+    // 1. CONFIGURATION & DATA
+    // =========================================================================
+    const VEHICLES = [
+      { id: 'sbike', type: 'bike', name: 'Sport Bike', speed: 34, color: 0xff2e93, hex: '#ff2e93', cost: 0 },
+      { id: 'cbike', type: 'bike', name: 'Cruiser Bike', speed: 30, color: 0xff9100, hex: '#ff9100', cost: 120 },
+      { id: 'obike', type: 'bike', name: 'Offroad Bike', speed: 36, color: 0x00e676, hex: '#00e676', cost: 180 },
+      { id: 'sedan', type: 'car',  name: 'City Taxi Sedan', speed: 31, color: 0xffee58, hex: '#ffee58', cost: 0, isTaxi: true },
+      { id: 'muscl', type: 'car',  name: 'Muscle Car', speed: 38, color: 0xff5252, hex: '#ff5252', cost: 240 },
+      { id: 'hyper', type: 'car',  name: 'Hyper GT', speed: 46, color: 0x00e5ff, hex: '#00e5ff', cost: 400 }
+    ];
+
+    const SPOTS = [
+      { name: 'Neon Pier', x: -75, z: -65, short: 'Pier' },
+      { name: 'Sky Tower', x: 75, z: -60, short: 'Tower' },
+      { name: 'Sunset Plaza', x: -70, z: 72, short: 'Plaza' },
+      { name: 'Airport Gate', x: 78, z: 70, short: 'Gate' },
+      { name: 'Central Hub', x: 0, z: 0, short: 'Hub' }
+    ];
+
+    const WORLD_HALF = 130;
+    const CLAMP_BOUND = 118;
+
+    // =========================================================================
+    // 2. WEB AUDIO SYNTH SFX ENGINE
+    // =========================================================================
+    class SynthAudio {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.engineOsc = null;
+        this.engineGain = null;
+      }
+
+      ensure() {
+        if (this.muted) return null;
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return null;
+          this.ctx = new AudioCtx();
+          this.setupEngine();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+      }
+
+      setupEngine() {
+        try {
+          this.engineOsc = this.ctx.createOscillator();
+          this.engineGain = this.ctx.createGain();
+          this.engineOsc.type = 'sawtooth';
+          this.engineOsc.frequency.value = 55;
+          this.engineGain.gain.value = 0.0001;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.value = 320;
+
+          this.engineOsc.connect(filter);
+          filter.connect(this.engineGain);
+          this.engineGain.connect(this.ctx.destination);
+          this.engineOsc.start();
+        } catch (_) {}
+      }
+
+      updateEngine(speedRatio, isBike) {
+        if (!this.ctx || !this.engineOsc || !this.engineGain) return;
+        const now = this.ctx.currentTime;
+        if (this.muted) {
+          this.engineGain.gain.setTargetAtTime(0.0001, now, 0.08);
+          return;
+        }
+        const baseFreq = isBike ? 72 : 52;
+        const targetFreq = baseFreq + Math.min(1.4, Math.abs(speedRatio)) * (isBike ? 145 : 95);
+        const targetGain = 0.014 + Math.min(1, Math.abs(speedRatio)) * 0.026;
+        this.engineOsc.frequency.setTargetAtTime(targetFreq, now, 0.06);
+        this.engineGain.gain.setTargetAtTime(targetGain, now, 0.08);
+      }
+
+      tone(freq, endFreq, duration, type = 'triangle', gainPeak = 0.08, delay = 0) {
+        const ctx = this.ensure();
+        if (!ctx) return;
+        try {
+          const t = ctx.currentTime + delay;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, t);
+          if (endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t + duration);
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.linearRampToValueAtTime(gainPeak, t + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + duration + 0.02);
+        } catch (_) {}
+      }
+
+      callRing() {
+        this.tone(880, 1174, 0.14, 'sine', 0.07, 0);
+        this.tone(880, 1174, 0.14, 'sine', 0.07, 0.18);
+      }
+
+      pickupChime() {
+        this.tone(523.25, 659.25, 0.14, 'triangle', 0.09, 0);
+        this.tone(783.99, 1046.5, 0.22, 'triangle', 0.09, 0.11);
+      }
+
+      payout() {
+        this.tone(659.25, 659.25, 0.11, 'square', 0.05, 0);
+        this.tone(880, 880, 0.11, 'square', 0.05, 0.1);
+        this.tone(1174.66, 1318.5, 0.28, 'triangle', 0.1, 0.2);
+      }
+
+      click() {
+        this.tone(420, 560, 0.06, 'sine', 0.06, 0);
+      }
+
+      bump() {
+        this.tone(130, 52, 0.12, 'sawtooth', 0.06, 0);
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        if (!this.muted) this.ensure();
+        return this.muted;
+      }
+    }
+
+    const sfx = new SynthAudio();
+
+    // =========================================================================
+    // 3. THREE.JS SCENE, ROAD MARKINGS & BUILDINGS
+    // =========================================================================
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x12172b);
+    scene.fog = new THREE.FogExp2(0x12172b, 0.0042);
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 420);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.domElement.id = 'sceneCanvas';
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    document.body.insertBefore(renderer.domElement, document.body.firstChild);
+
+    scene.add(new THREE.HemisphereLight(0xffb6f9, 0x1a237e, 1.3));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.35);
+    dirLight.position.set(45, 85, 35);
+    scene.add(dirLight);
+
+    // City ground + synthwave grid
+    const roadMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(WORLD_HALF * 2, WORLD_HALF * 2),
+      new THREE.MeshStandardMaterial({ color: 0x1b2236, roughness: 0.85 })
+    );
+    roadMesh.rotation.x = -Math.PI / 2;
+    scene.add(roadMesh);
+
+    const grid = new THREE.GridHelper(WORLD_HALF * 2, 26, 0xff6ec7, 0x2f3b5c);
+    grid.position.y = 0.03;
+    scene.add(grid);
+
+    // Subtle road center dashes along main avenues
+    const dashGeo = new THREE.PlaneGeometry(0.45, 5.5);
+    const dashMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.24, side: THREE.DoubleSide });
+    for (let c = -100; c <= 100; c += 20) {
+      for (let d = -110; d <= 110; d += 20) {
+        const dashZ = new THREE.Mesh(dashGeo, dashMat);
+        dashZ.rotation.x = -Math.PI / 2;
+        dashZ.position.set(c, 0.05, d);
+        scene.add(dashZ);
+      }
+    }
+
+    // Spot ground rings for landmarks
+    SPOTS.forEach((spot) => {
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(4.2, 5.1, 24),
+        new THREE.MeshBasicMaterial({ color: 0xff6ec7, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(spot.x, 0.08, spot.z);
+      scene.add(ring);
+    });
+
+    // Buildings + AABB colliders
+    const buildingAABBs = [];
+    let seed = 42069;
+    const seededRng = () => {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      return seed / 4294967296;
+    };
+    const rng = (a, b) => a + seededRng() * (b - a);
+
+    for (let i = 0; i < 46; i++) {
+      const bx = rng(-112, 112);
+      const bz = rng(-112, 112);
+      if (Math.hypot(bx, bz) < 22 || SPOTS.some((s) => Math.hypot(s.x - bx, s.z - bz) < 19)) continue;
+      if (buildingAABBs.some((box) => Math.abs(box.x - bx) < 15 && Math.abs(box.z - bz) < 15)) continue;
+
+      const w = rng(10, 17);
+      const d = rng(10, 17);
+      const h = rng(12, 38);
+      const isPink = seededRng() > 0.5;
+
+      const tower = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h, d),
+        new THREE.MeshStandardMaterial({ color: isPink ? 0x263254 : 0x36284d, roughness: 0.6, metalness: 0.2 })
+      );
+      tower.position.set(bx, h / 2, bz);
+      scene.add(tower);
+
+      // Neon rooftop trim
+      const trim = new THREE.Mesh(
+        new THREE.BoxGeometry(w + 0.35, 0.55, d + 0.35),
+        new THREE.MeshBasicMaterial({ color: isPink ? 0x00e5ff : 0xff6ec7 })
+      );
+      trim.position.set(bx, h - 0.3, bz);
+      scene.add(trim);
+
+      buildingAABBs.push({
+        x: bx,
+        z: bz,
+        halfW: w / 2,
+        halfD: d / 2
+      });
+    }
+
+    // Pickup & Drop beacons
+    const beaconGeo = new THREE.CylinderGeometry(3.2, 3.2, 17, 20, 1, true);
+    const pickupMarker = new THREE.Mesh(
+      beaconGeo,
+      new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.45, side: THREE.DoubleSide })
+    );
+    const dropMarker = new THREE.Mesh(
+      beaconGeo,
+      new THREE.MeshBasicMaterial({ color: 0xffeb3b, transparent: true, opacity: 0.48, side: THREE.DoubleSide })
+    );
+    pickupMarker.visible = false;
+    dropMarker.visible = false;
+    scene.add(pickupMarker, dropMarker);
+
+    // =========================================================================
+    // 4. GAME STATE & DETAILED 3D VEHICLES
+    // =========================================================================
+    let coins = 150;
+    let speedLv = 1;
+    const owned = new Set(['sbike', 'sedan']);
+    let currentVeh = VEHICLES[0];
+
+    let vehicleMesh = null;
+    let vehicleBodyGroup = null;
+    let wheelMeshes = [];
+    let handlebarGroup = null;
+    let vel = 0;
+    let heading = 0;
+    let visualLean = 0;
+    let bumpCooldown = 0;
+
+    let mission = null; // { phase, pickup, drop, reward, elapsed }
+    let completedTrips = 0;
+    let combo = 0;
+    let pendingCall = null;
+    let callTimerId = null;
+
+    function buildVehicle(v) {
+      if (vehicleMesh) scene.remove(vehicleMesh);
+      wheelMeshes = [];
+      handlebarGroup = null;
+
+      const root = new THREE.Group();
+      const bodyGroup = new THREE.Group();
+      root.add(bodyGroup);
+      vehicleBodyGroup = bodyGroup;
+
+      const paintMat = new THREE.MeshStandardMaterial({ color: v.color, metalness: 0.45, roughness: 0.28 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x151924, roughness: 0.8 });
+      const headMat = new THREE.MeshBasicMaterial({ color: 0xfffde7 });
+      const tailMat = new THREE.MeshBasicMaterial({ color: 0xff1744 });
+
+      const addWheel = (x, y, z, radius, width) => {
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, width, 14), darkMat);
+        w.rotation.z = Math.PI / 2;
+        w.position.set(x, y, z);
+        root.add(w);
+        wheelMeshes.push(w);
+      };
+
+      if (v.type === 'bike') {
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.9, 3.3), paintMat);
+        frame.position.set(0, 1.05, 0);
+        bodyGroup.add(frame);
+
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.35, 1.3), darkMat);
+        seat.position.set(0, 1.52, -0.55);
+        bodyGroup.add(seat);
+
+        const riderTorso = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.15, 0.75), new THREE.MeshStandardMaterial({ color: 0xf8bbd0 }));
+        riderTorso.position.set(0, 2.15, -0.35);
+        bodyGroup.add(riderTorso);
+
+        const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 12), new THREE.MeshStandardMaterial({ color: 0x00e5ff, roughness: 0.2 }));
+        helmet.position.set(0, 2.95, -0.2);
+        bodyGroup.add(helmet);
+
+        // Handlebars
+        handlebarGroup = new THREE.Group();
+        handlebarGroup.position.set(0, 1.75, 1.05);
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.16, 0.18), new THREE.MeshStandardMaterial({ color: 0xcfd8dc, metalness: 0.8 }));
+        handlebarGroup.add(bar);
+        bodyGroup.add(handlebarGroup);
+
+        // Headlight & taillight
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.28, 0.16), headMat);
+        hl.position.set(0, 1.35, 1.68);
+        bodyGroup.add(hl);
+
+        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.2, 0.14), tailMat);
+        tl.position.set(0, 1.25, -1.68);
+        bodyGroup.add(tl);
+
+        addWheel(0, 0.65, 1.28, 0.65, 0.42);
+        addWheel(0, 0.65, -1.28, 0.65, 0.52);
+      } else {
+        const lower = new THREE.Mesh(new THREE.BoxGeometry(2.75, 1.15, 5.2), paintMat);
+        lower.position.set(0, 0.95, 0);
+        bodyGroup.add(lower);
+
+        const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.95, 2.65), new THREE.MeshStandardMaterial({ color: 0x80deea, metalness: 0.5, roughness: 0.15 }));
+        cabin.position.set(0, 1.92, -0.28);
+        bodyGroup.add(cabin);
+
+        // Taxi sign for City Taxi Sedan
+        if (v.isTaxi) {
+          const sign = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.36, 0.45), new THREE.MeshBasicMaterial({ color: 0xffeb3b }));
+          sign.position.set(0, 2.55, -0.15);
+          bodyGroup.add(sign);
+        }
+
+        // Spoiler for sports/muscle/hyper cars
+        if (v.id === 'muscl' || v.id === 'hyper') {
+          const wing = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.14, 0.65), new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.6 }));
+          wing.position.set(0, 1.72, -2.35);
+          bodyGroup.add(wing);
+        }
+
+        // Headlights
+        [-0.95, 0.95].forEach((hx) => {
+          const hl = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.28, 0.16), headMat);
+          hl.position.set(hx, 1.05, 2.62);
+          bodyGroup.add(hl);
+        });
+
+        // Taillights
+        [-0.95, 0.95].forEach((tx) => {
+          const tl = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.24, 0.16), tailMat);
+          tl.position.set(tx, 1.08, -2.62);
+          bodyGroup.add(tl);
+        });
+
+        addWheel(-1.35, 0.58, 1.65, 0.58, 0.48);
+        addWheel(1.35, 0.58, 1.65, 0.58, 0.48);
+        addWheel(-1.35, 0.58, -1.65, 0.58, 0.54);
+        addWheel(1.35, 0.58, -1.65, 0.58, 0.54);
+      }
+
+      root.position.set(0, 0, 12);
+      root.rotation.y = heading;
+      scene.add(root);
+      vehicleMesh = root;
+    }
+
+    buildVehicle(currentVeh);
+
+    // =========================================================================
+    // 5. UI HELPERS, CONTROLS & EDGE-CASE GUARDS
+    // =========================================================================
+    const toastEl = document.getElementById('toastBanner');
+    let toastTimer = null;
+    function showToast(msg, ms = 2200) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), ms);
+    }
+
+    // Touch Steering Knob
+    let steerInput = 0;
+    let gasHeld = false;
+    let brkHeld = false;
+    let steerPointerId = null;
+
+    const steerBox = document.getElementById('steerBox');
+    const steerKnob = document.getElementById('steerKnob');
+
+    function updateKnobFromEvent(e) {
+      const r = steerBox.getBoundingClientRect();
+      let dx = e.clientX - (r.left + r.width / 2);
+      let dy = e.clientY - (r.top + r.height / 2);
+      const maxR = 44;
+      const len = Math.hypot(dx, dy);
+      if (len > maxR) {
+        dx = (dx / len) * maxR;
+        dy = (dy / len) * maxR;
+      }
+      steerKnob.style.left = (r.width / 2 + dx - 23) + 'px';
+      steerKnob.style.top = (r.height / 2 + dy - 23) + 'px';
+      steerInput = dx / maxR;
+    }
+
+    steerBox.addEventListener('pointerdown', (e) => {
+      steerPointerId = e.pointerId;
+      steerBox.setPointerCapture(steerPointerId);
+      sfx.ensure();
+      updateKnobFromEvent(e);
+    });
+    steerBox.addEventListener('pointermove', (e) => {
+      if (e.pointerId === steerPointerId) updateKnobFromEvent(e);
+    });
+    const releaseSteer = (e) => {
+      if (e.pointerId === steerPointerId) {
+        steerPointerId = null;
+        steerInput = 0;
+        steerKnob.style.left = '45px';
+        steerKnob.style.top = '45px';
+      }
+    };
+    steerBox.addEventListener('pointerup', releaseSteer);
+    steerBox.addEventListener('pointercancel', releaseSteer);
+
+    function bindHold(id, setter) {
+      const el = document.getElementById(id);
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        sfx.ensure();
+        setter(true);
+      });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => {
+        el.addEventListener(ev, () => setter(false));
+      });
+    }
+    bindHold('gasBtn', (v) => (gasHeld = v));
+    bindHold('brkBtn', (v) => (brkHeld = v));
+
+    // Desktop Keyboard Controls
+    const keys = new Set();
+    const garageModal = document.getElementById('garageModal');
+
+    window.addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) {
+        e.preventDefault();
+      }
+      sfx.ensure();
+      keys.add(k);
+
+      if (k === 'g') {
+        if (garageModal.style.display === 'block') closeGarage();
+        else openGarage();
+      } else if (k === 'c') {
+        triggerCall();
+      } else if (k === 'escape' && garageModal.style.display === 'block') {
+        closeGarage();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keys.delete(e.key.toLowerCase());
+    });
+
+    window.addEventListener('blur', () => {
+      keys.clear();
+      gasHeld = false;
+      brkHeld = false;
+      steerInput = 0;
+    });
+
+    // Missions & Phone Card
+    const phoneCard = document.getElementById('phoneCard');
+    const callText = document.getElementById('callText');
+    const acceptBtn = document.getElementById('acceptBtn');
+
+    function triggerCall() {
+      if (mission || pendingCall) {
+        showToast(mission ? 'Finish your active ride first!' : 'Ride request already ringing.');
+        return;
+      }
+      const p = SPOTS[Math.floor(Math.random() * SPOTS.length)];
+      let d = SPOTS[Math.floor(Math.random() * SPOTS.length)];
+      if (d.name === p.name) d = SPOTS[(SPOTS.indexOf(p) + 2) % SPOTS.length];
+
+      const comboBonus = combo * 25;
+      pendingCall = {
+        pickup: p,
+        drop: d,
+        reward: 120 + Math.floor(Math.random() * 90) + comboBonus
+      };
+      acceptBtn.disabled = false;
+      callText.textContent =
+        `Caller wants pickup at ${p.name}. After pickup, they'll share their ${d.name} map. Reward: $${pendingCall.reward}`;
+      phoneCard.style.display = 'block';
+      sfx.callRing();
+    }
+
+    callTimerId = setTimeout(triggerCall, 1800);
+
+    document.getElementById('callBtn').onclick = () => {
+      sfx.click();
+      triggerCall();
+    };
+
+    acceptBtn.onclick = () => {
+      if (!pendingCall || mission) return;
+      acceptBtn.disabled = true;
+      mission = {
+        phase: 'pickup',
+        pickup: pendingCall.pickup,
+        drop: pendingCall.drop,
+        reward: pendingCall.reward,
+        elapsed: 0
+      };
+      pendingCall = null;
+      phoneCard.style.display = 'none';
+      pickupMarker.position.set(mission.pickup.x, 8.5, mission.pickup.z);
+      pickupMarker.visible = true;
+      dropMarker.visible = false;
+      sfx.click();
+      showToast(`Head to ${mission.pickup.name} for pickup!`);
+      updateHud();
+    };
+
+    document.getElementById('declineBtn').onclick = () => {
+      pendingCall = null;
+      acceptBtn.disabled = false;
+      phoneCard.style.display = 'none';
+      sfx.click();
+    };
+
+    // Garage & Upgrades
+    function openGarage() {
+      renderGarage();
+      garageModal.style.display = 'block';
+      sfx.click();
+    }
+
+    function closeGarage() {
+      garageModal.style.display = 'none';
+      sfx.click();
+    }
+
+    document.getElementById('garageBtn').onclick = openGarage;
+    document.getElementById('closeGarage').onclick = closeGarage;
+
+    const upgBtn = document.getElementById('upgBtn');
+    upgBtn.onclick = () => {
+      if (coins < 100) {
+        showToast('Need $100 for Speed Upgrade');
+        return;
+      }
+      coins = Math.max(0, coins - 100);
+      speedLv++;
+      sfx.payout();
+      showToast(`Engine upgraded to Speed Lv.${speedLv}!`);
+      updateHud();
+    };
+
+    const muteBtn = document.getElementById('muteBtn');
+    muteBtn.onclick = () => {
+      const muted = sfx.toggleMute();
+      muteBtn.textContent = muted ? 'SFX: OFF' : 'SFX: ON';
+      if (!muted) sfx.click();
+    };
+
+    function renderGarage() {
+      const wrap = document.getElementById('vehicleList');
+      document.getElementById('garageCoins').textContent = `Balance: $${coins}`;
+      wrap.innerHTML = '';
+
+      VEHICLES.forEach((v) => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        const isOwned = owned.has(v.id);
+        const isSelected = currentVeh.id === v.id;
+
+        card.innerHTML = `
+          <div>
+            <div style="font-weight:800;font-size:13px;">
+              <span class="swatch" style="background:${v.hex}"></span>${v.name}
+            </div>
+            <div style="color:#9fb2e8;margin-top:4px;">${v.type.toUpperCase()} &bull; Top ${v.speed}</div>
+          </div>
+        `;
+
+        const btn = document.createElement('button');
+        btn.textContent = isSelected ? 'Selected' : (isOwned ? 'Select' : `Buy $${v.cost}`);
+        btn.disabled = !isSelected && !isOwned && coins < v.cost;
+
+        btn.onclick = () => {
+          if (!isOwned) {
+            if (coins < v.cost) {
+              showToast('Not enough coins!');
+              return;
+            }
+            coins = Math.max(0, coins - v.cost);
+            owned.add(v.id);
+            sfx.payout();
+            showToast(`Purchased ${v.name}!`);
+          } else {
+            sfx.click();
+          }
+
+          currentVeh = v;
+          const prevPos = vehicleMesh.position.clone();
+          buildVehicle(v);
+          vehicleMesh.position.copy(prevPos);
+          updateHud();
+          renderGarage();
+        };
+
+        card.appendChild(btn);
+        wrap.appendChild(card);
+      });
+    }
+
+    function updateHud() {
+      const mph = Math.round(Math.abs(vel) * 2.4);
+      const comboText = combo > 0 ? `x${combo}` : 'x1';
+      const timerText = mission ? ` | ${mission.elapsed.toFixed(1)}s` : '';
+      const mText = !mission
+        ? 'Idle'
+        : (mission.phase === 'pickup'
+          ? `Pickup: ${mission.pickup.name}`
+          : `Drop: ${mission.drop.name} (Map Shared!)`);
+
+      document.getElementById('hud').textContent =
+        `Coins: $${coins} | Speed Lv.${speedLv} | ${currentVeh.name} | ${mph} MPH | Combo ${comboText} | ${mText}${timerText}`;
+      upgBtn.disabled = coins < 100;
+    }
+
+    updateHud();
+
+    // =========================================================================
+    // 6. MINIMAP WITH ROAD GRID & SPOT LABELS
+    // =========================================================================
+    const mmCanvas = document.getElementById('minimap');
+    const mmCtx = mmCanvas.getContext('2d');
+
+    function drawMinimap() {
+      const w = mmCanvas.width;
+      const h = mmCanvas.height;
+      mmCtx.clearRect(0, 0, w, h);
+
+      const toM = (val) => ((val + WORLD_HALF) / (WORLD_HALF * 2)) * w;
+
+      // Subtle grid lines
+      mmCtx.strokeStyle = 'rgba(255, 110, 199, 0.16)';
+      mmCtx.lineWidth = 1;
+      for (let i = 1; i < 6; i++) {
+        const p = (w / 6) * i;
+        mmCtx.beginPath();
+        mmCtx.moveTo(p, 0); mmCtx.lineTo(p, h);
+        mmCtx.moveTo(0, p); mmCtx.lineTo(w, p);
+        mmCtx.stroke();
+      }
+
+      // Landmark spots & labels
+      mmCtx.font = 'bold 8px Inter, Arial, sans-serif';
+      mmCtx.textAlign = 'center';
+      SPOTS.forEach((spot) => {
+        const sx = toM(spot.x);
+        const sy = toM(spot.z);
+        mmCtx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        mmCtx.beginPath();
+        mmCtx.arc(sx, sy, 2, 0, Math.PI * 2);
+        mmCtx.fill();
+        mmCtx.fillStyle = 'rgba(200, 225, 255, 0.78)';
+        mmCtx.fillText(spot.short, sx, sy - 4);
+      });
+
+      // Active mission route & markers
+      if (mission) {
+        const px = toM(mission.pickup.x);
+        const pz = toM(mission.pickup.z);
+        const dx = toM(mission.drop.x);
+        const dz = toM(mission.drop.z);
+        const vx = toM(vehicleMesh.position.x);
+        const vz = toM(vehicleMesh.position.z);
+
+        mmCtx.strokeStyle = mission.phase === 'pickup' ? '#00e5ff' : '#ffeb3b';
+        mmCtx.lineWidth = 2;
+        mmCtx.setLineDash([3, 2]);
+        mmCtx.beginPath();
+        mmCtx.moveTo(vx, vz);
+        mmCtx.lineTo(mission.phase === 'pickup' ? px : dx, mission.phase === 'pickup' ? pz : dz);
+        mmCtx.stroke();
+        mmCtx.setLineDash([]);
+
+        mmCtx.fillStyle = '#00e5ff';
+        mmCtx.beginPath();
+        mmCtx.arc(px, pz, 4, 0, Math.PI * 2);
+        mmCtx.fill();
+
+        mmCtx.fillStyle = '#ffeb3b';
+        mmCtx.beginPath();
+        mmCtx.arc(dx, dz, 4, 0, Math.PI * 2);
+        mmCtx.fill();
+      }
+
+      // Player dot + heading indicator
+      const px = toM(vehicleMesh.position.x);
+      const pz = toM(vehicleMesh.position.z);
+      mmCtx.fillStyle = '#ff6ec7';
+      mmCtx.beginPath();
+      mmCtx.arc(px, pz, 4.5, 0, Math.PI * 2);
+      mmCtx.fill();
+
+      mmCtx.strokeStyle = '#ffffff';
+      mmCtx.lineWidth = 1.6;
+      mmCtx.beginPath();
+      mmCtx.moveTo(px, pz);
+      mmCtx.lineTo(px + Math.sin(heading) * 9, pz + Math.cos(heading) * 9);
+      mmCtx.stroke();
+    }
+
+    // =========================================================================
+    // 7. COLLISION RESOLUTION & MAIN LOOP
+    // =========================================================================
+    function resolveBuildingCollisions(pos, radius = 2.1) {
+      let hit = false;
+      for (let i = 0; i < buildingAABBs.length; i++) {
+        const b = buildingAABBs[i];
+        const closestX = THREE.MathUtils.clamp(pos.x, b.x - b.halfW, b.x + b.halfW);
+        const closestZ = THREE.MathUtils.clamp(pos.z, b.z - b.halfD, b.z + b.halfD);
+        const dx = pos.x - closestX;
+        const dz = pos.z - closestZ;
+        const distSq = dx * dx + dz * dz;
+
+        if (distSq < radius * radius) {
+          hit = true;
+          const dist = Math.sqrt(distSq) || 0.001;
+          const overlap = radius - dist;
+          pos.x += (dx / dist) * overlap;
+          pos.z += (dz / dist) * overlap;
+        }
+      }
+      return hit;
+    }
+
+    let lastTime = performance.now();
+    let hudAccum = 0;
+
+    function loop(now) {
+      requestAnimationFrame(loop);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      const modalOpen = garageModal.style.display === 'block';
+      const keyGas = !modalOpen && (keys.has('w') || keys.has('arrowup'));
+      const keyRev = !modalOpen && (keys.has('s') || keys.has('arrowdown'));
+      const keyBrk = !modalOpen && keys.has(' ');
+      const keyLeft = !modalOpen && (keys.has('a') || keys.has('arrowleft'));
+      const keyRight = !modalOpen && (keys.has('d') || keys.has('arrowright'));
+
+      let activeSteer = steerInput;
+      if (keyLeft) activeSteer -= 1;
+      if (keyRight) activeSteer += 1;
+      activeSteer = THREE.MathUtils.clamp(activeSteer, -1, 1);
+
+      const maxSpd = currentVeh.speed + (speedLv - 1) * 5;
+      if (gasHeld || keyGas) {
+        vel = Math.min(maxSpd, vel + 40 * dt);
+      } else if (brkHeld || keyBrk) {
+        vel = vel > 0 ? Math.max(0, vel - 66 * dt) : Math.max(-14, vel - 42 * dt);
+      } else if (keyRev) {
+        vel = Math.max(-16, vel - 36 * dt);
+      } else {
+        vel *= Math.pow(0.25, dt);
+      }
+
+      if (Math.abs(vel) > 0.35) {
+        const turnDir = vel >= 0 ? 1 : -1;
+        heading -= activeSteer * 2.45 * dt * turnDir;
+      }
+
+      vehicleMesh.rotation.y = heading;
+      vehicleMesh.position.x = THREE.MathUtils.clamp(
+        vehicleMesh.position.x + Math.sin(heading) * vel * dt,
+        -CLAMP_BOUND,
+        CLAMP_BOUND
+      );
+      vehicleMesh.position.z = THREE.MathUtils.clamp(
+        vehicleMesh.position.z + Math.cos(heading) * vel * dt,
+        -CLAMP_BOUND,
+        CLAMP_BOUND
+      );
+
+      // Building AABB pushback
+      const radius = currentVeh.type === 'bike' ? 1.55 : 2.35;
+      if (resolveBuildingCollisions(vehicleMesh.position, radius)) {
+        vel *= -0.35;
+        if (bumpCooldown <= 0) {
+          sfx.bump();
+          bumpCooldown = 0.25;
+        }
+      }
+      if (bumpCooldown > 0) bumpCooldown -= dt;
+
+      // Vehicle lean, handlebars & wheel spin
+      const targetLean = -activeSteer * Math.min(1, Math.abs(vel) / 22) * (currentVeh.type === 'bike' ? 0.34 : 0.08);
+      visualLean = THREE.MathUtils.lerp(visualLean, targetLean, 0.16);
+      if (vehicleBodyGroup) vehicleBodyGroup.rotation.z = visualLean;
+      if (handlebarGroup) handlebarGroup.rotation.y = -activeSteer * 0.45;
+
+      const wheelSpin = vel * dt * 1.45;
+      for (let i = 0; i < wheelMeshes.length; i++) {
+        wheelMeshes[i].rotation.x += wheelSpin;
+      }
+
+      // Beacon pulse animation
+      const pulse = 1 + Math.sin(now * 0.006) * 0.08;
+      if (pickupMarker.visible) pickupMarker.scale.set(pulse, 1, pulse);
+      if (dropMarker.visible) dropMarker.scale.set(pulse, 1, pulse);
+
+      // Mission checks
+      if (mission) {
+        mission.elapsed += dt;
+        const pVec = new THREE.Vector3(mission.pickup.x, 0, mission.pickup.z);
+        const dVec = new THREE.Vector3(mission.drop.x, 0, mission.drop.z);
+        const vPos = new THREE.Vector3(vehicleMesh.position.x, 0, vehicleMesh.position.z);
+
+        if (mission.phase === 'pickup' && vPos.distanceTo(pVec) < 11) {
+          mission.phase = 'drop';
+          pickupMarker.visible = false;
+          dropMarker.position.set(mission.drop.x, 8.5, mission.drop.z);
+          dropMarker.visible = true;
+          sfx.pickupChime();
+          showToast(`Passenger aboard! Map shared: go to ${mission.drop.name}`);
+          updateHud();
+        } else if (mission.phase === 'drop' && vPos.distanceTo(dVec) < 11) {
+          const timeBonus = mission.elapsed < 28 ? 45 : 0;
+          const totalReward = mission.reward + timeBonus;
+          coins += totalReward;
+          completedTrips++;
+          combo = Math.min(5, combo + 1);
+          dropMarker.visible = false;
+          mission = null;
+          sfx.payout();
+          showToast(
+            timeBonus > 0
+              ? `Drop-off complete! +$${totalReward} (Speed Bonus!)`
+              : `Drop-off complete! +$${totalReward}`
+          );
+          updateHud();
+          clearTimeout(callTimerId);
+          callTimerId = setTimeout(triggerCall, 2200);
+        }
+      }
+
+      // Engine audio
+      sfx.updateEngine(vel / Math.max(1, maxSpd), currentVeh.type === 'bike');
+
+      // Smooth follow camera
+      const camOffset = new THREE.Vector3(-Math.sin(heading) * 14.5, 9.2, -Math.cos(heading) * 14.5);
+      const camTarget = vehicleMesh.position.clone().add(camOffset);
+      camera.position.lerp(camTarget, 0.12);
+      camera.lookAt(vehicleMesh.position.x, 2.1, vehicleMesh.position.z);
+
+      hudAccum += dt;
+      if (hudAccum >= 0.12) {
+        hudAccum = 0;
+        updateHud();
+      }
+
+      drawMinimap();
+      renderer.render(scene, camera);
+    }
+
+    requestAnimationFrame(loop);
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    });
+  </script>
+</body>
+</html>
+```
